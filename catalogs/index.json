@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "generator_version": "0.1.5",
-  "generated_at": "2026-12-22T02:45:34.964108+00:00",
+  "generated_at": "2026-12-22T10:29:58.568680+00:00",
   "source": "https://www.readme.club/wallpapers",
   "partial": false,
   "page_size": 16,
   "random_seed": "2026-12-22",
   "inventory": {
-    "reported_total": 7172,
+    "reported_total": 7179,
     "reported_pages": 225,
     "fetched_pages": 225,
-    "fetched_unique": 7042
+    "fetched_unique": 7047
   },
-  "unique_records_after_device_crawls": 7071,
-  "public_candidates": 7053,
+  "unique_records_after_device_crawls": 7076,
+  "public_candidates": 7058,
   "excluded_sensitive": 18,
   "device_memberships": {
     "devices/x3": {
@@ -82,15 +82,15 @@
     {
       "key": "latest",
       "title": "Latest",
-      "items": 7053,
-      "pages": 441,
+      "items": 7058,
+      "pages": 442,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/latest/{page}.json"
     },
     {
       "key": "popular",
       "title": "Popular",
-      "items": 7053,
-      "pages": 441,
+      "items": 7058,
+      "pages": 442,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/popular/{page}.json"
     },
     {
@@ -131,22 +131,22 @@
     {
       "key": "categories/custom",
       "title": "Category · Custom",
-      "items": 3735,
+      "items": 3733,
       "pages": 234,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/custom/{page}.json"
     },
     {
       "key": "categories/dark",
       "title": "Category · Dark",
-      "items": 395,
+      "items": 397,
       "pages": 25,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/dark/{page}.json"
     },
     {
       "key": "categories/light",
       "title": "Category · Light",
-      "items": 477,
-      "pages": 30,
+      "items": 481,
+      "pages": 31,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/light/{page}.json"
     },
     {
@@ -159,14 +159,14 @@
     {
       "key": "categories/other",
       "title": "Category · Other",
-      "items": 415,
+      "items": 416,
       "pages": 26,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/other/{page}.json"
     },
     {
       "key": "categories/pop_culture",
       "title": "Category · Pop Culture",
-      "items": 1168,
+      "items": 1167,
       "pages": 73,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/pop_culture/{page}.json"
     },
