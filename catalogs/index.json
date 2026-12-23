@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "generator_version": "0.1.5",
-  "generated_at": "2026-12-22T19:28:23.633737+00:00",
+  "generated_at": "2026-12-23T01:30:02.106120+00:00",
   "source": "https://www.readme.club/wallpapers",
   "partial": false,
   "page_size": 16,
-  "random_seed": "2026-12-22",
+  "random_seed": "2026-12-23",
   "inventory": {
-    "reported_total": 7187,
+    "reported_total": 7194,
     "reported_pages": 225,
     "fetched_pages": 225,
-    "fetched_unique": 7054
+    "fetched_unique": 7066
   },
-  "unique_records_after_device_crawls": 7083,
-  "public_candidates": 7065,
+  "unique_records_after_device_crawls": 7092,
+  "public_candidates": 7074,
   "excluded_sensitive": 18,
   "device_memberships": {
     "devices/x3": {
@@ -82,15 +82,15 @@
     {
       "key": "latest",
       "title": "Latest",
-      "items": 7065,
-      "pages": 442,
+      "items": 7074,
+      "pages": 443,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/latest/{page}.json"
     },
     {
       "key": "popular",
       "title": "Popular",
-      "items": 7065,
-      "pages": 442,
+      "items": 7074,
+      "pages": 443,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/popular/{page}.json"
     },
     {
@@ -138,56 +138,56 @@
     {
       "key": "categories/dark",
       "title": "Category · Dark",
-      "items": 398,
+      "items": 397,
       "pages": 25,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/dark/{page}.json"
     },
     {
       "key": "categories/light",
       "title": "Category · Light",
-      "items": 479,
-      "pages": 30,
+      "items": 487,
+      "pages": 31,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/light/{page}.json"
     },
     {
       "key": "categories/minimalist",
       "title": "Category · Minimalist",
-      "items": 461,
+      "items": 462,
       "pages": 29,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/minimalist/{page}.json"
     },
     {
       "key": "categories/other",
       "title": "Category · Other",
-      "items": 415,
-      "pages": 26,
+      "items": 417,
+      "pages": 27,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/other/{page}.json"
     },
     {
       "key": "categories/pop_culture",
       "title": "Category · Pop Culture",
-      "items": 1176,
+      "items": 1175,
       "pages": 74,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/categories/pop_culture/{page}.json"
     },
     {
       "key": "packs/2026-12",
       "title": "Monthly Pack · 2026-12",
-      "items": 58,
+      "items": 57,
       "pages": 4,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/packs/2026-12/{page}.json"
     },
     {
       "key": "packs/2026-11",
       "title": "Monthly Pack · 2026-11",
-      "items": 58,
+      "items": 57,
       "pages": 4,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/packs/2026-11/{page}.json"
     },
     {
       "key": "packs/2026-10",
       "title": "Monthly Pack · 2026-10",
-      "items": 58,
+      "items": 57,
       "pages": 4,
       "url": "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/packs/2026-10/{page}.json"
     },
