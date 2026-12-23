@@ -8,6 +8,7 @@
   "files": [
     "manifest.json",
     "device.json",
+    "app.bin",
     "README.md",
     "DETAILS.md"
   ]
