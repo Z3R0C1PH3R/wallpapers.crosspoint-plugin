@@ -392,11 +392,19 @@ static int fetch_thumb(int i) {
   return n;
 }
 
+/* CrossPoint's night mode inverts the whole screen, apps too, and dessen does not
+   tell them. Its setting does; without one the screen is taken as it is. */
+static int night_mode(void) {
+  const char *s = find(buf.text, buf.text + read_text("/.crosspoint/settings.json"), "\"screenInverted\":");
+  while (s && *s == ' ') s++;
+  return s && (*s == 't' || (*s >= '1' && *s <= '9'));
+}
+
 /* The catalog's small picture, enlarged by a whole number so its dots stay even. */
 static int draw_picture(int i) {
   char path[256];
   unsigned char *b = buf.bytes;
-  int n, w, h, down, x, y, from, stride, bytes, dark_first, by, room = H - bar - foot;
+  int n, w, h, down, x, y, from, stride, bytes, format, by, room = H - bar - foot, night = night_mode();
   if (dsn_cache_get("thumb", THUMBS, items[i].id, path, sizeof path) <= 0) return DSN_ERR_IO;
   n = dsn_fs_read(path, len(path), b, sizeof buf.bytes);
   if (n < 62 || b[0] != 'B' || b[1] != 'M' || dsn__le(b + 28, 2) != 1 || le32(b + 30)) return DSN_ERR_FORMAT;
@@ -406,7 +414,8 @@ static int draw_picture(int i) {
   if (w < 1 || w > 1024 || h < 1 || h > 1024 || le32(b + 14) != 40) return DSN_ERR_FORMAT;
   stride = (w + 31) / 32 * 4, bytes = (w + 7) / 8;
   if (from < 62 || from > n || stride * h > n - from) return DSN_ERR_FORMAT;
-  dark_first = b[54] + b[55] + b[56] < 384;
+  /* Which bits are ink. At night the light ones are, and the screen turns them back. */
+  format = (b[54] + b[55] + b[56] < 384) != night ? DSN_BITMAP_MASK : DSN_BITMAP_BW;
   by = W / w < room / h ? W / w : room / h;
   if (by < 1) by = 1;
   x = (W - w * by) / 2, y = bar + (room - h * by) / 2;
@@ -415,13 +424,13 @@ static int draw_picture(int i) {
     int row, k; /* closes the gaps between the rows, so it is one bitmap */
     for (row = 0; row < h; row++)
       for (k = 0; k < bytes; k++) b[row * bytes + k] = b[from + row * stride + k];
-    dsn_bitmap(x, y, w * by, h * by, b, bytes * h, w, h, dark_first ? DSN_BITMAP_MASK : DSN_BITMAP_BW, DSN_BITMAP_STRETCH,
+    dsn_bitmap(x, y, w * by, h * by, b, bytes * h, w, h, format, DSN_BITMAP_STRETCH,
                DSN_BLACK, 0);
   } else {
     int row;
     for (row = 0; row < h; row++)
       dsn_bitmap(x, y + row * by, w * by, by, b + from + (h - 1 - row) * stride, bytes, w, 1,
-                 dark_first ? DSN_BITMAP_MASK : DSN_BITMAP_BW, DSN_BITMAP_STRETCH, DSN_BLACK, 0);
+                 format, DSN_BITMAP_STRETCH, DSN_BLACK, 0);
   }
   dsn_set_clip(0, 0, -1, 0);
   dsn_stroke(x - 1, y - 1, w * by + 2, h * by + 2, DSN_BLACK, 1, 0, 0);

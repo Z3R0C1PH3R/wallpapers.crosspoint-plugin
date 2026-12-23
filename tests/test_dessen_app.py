@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 PAYLOAD = ROOT / "wallpapers.crosspoint-plugin"
@@ -177,6 +178,23 @@ class DessenAppTests(unittest.TestCase):
                     path.unlink()
                 self.serve(self.items[0]["thumbnail"], body)
                 self.run_app("cc")
+
+    def test_night_mode_leaves_the_picture_as_it_is(self) -> None:
+        from PIL import Image, ImageOps
+
+        (self.card / ".crosspoint").mkdir()
+        shots = {}
+        for value in (None, 0, 1):
+            if value is not None:
+                (self.card / ".crosspoint/settings.json").write_text(json.dumps({"a": 1, "screenInverted": value, "b": 2}))
+            shot = self.card / "shot.png"
+            with mock.patch.dict(os.environ, DESSEN_SNAPSHOT=str(shot)):
+                self.run_app("cc")
+            with Image.open(shot) as image:
+                shots[value] = image.convert("L").crop((60, 100, 414, 700))
+        self.assertEqual(len(shots[0].getcolors()), 2)
+        self.assertEqual(shots[None].tobytes(), shots[0].tobytes())
+        self.assertEqual(ImageOps.invert(shots[1]).tobytes(), shots[0].tobytes())  # as the screen will
 
     def test_a_jpeg_is_saved_as_a_bmp(self) -> None:
         from io import BytesIO
