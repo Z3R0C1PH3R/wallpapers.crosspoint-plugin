@@ -72,8 +72,8 @@ class DessenAppTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
 
-    def run_app(self, keys: str, board: str = "buttons", size: str = "474x788", net: bool = True) -> str:
-        """What is on the screen after the keys."""
+    def run_app(self, keys: str, board: str = "buttons", size: str = "474x788", net: bool = True, whole: bool = False) -> str:
+        """What is on the screen after the keys, or all that was drawn."""
         env = dict(os.environ, DESSEN_FS_ROOT=str(self.card), DESSEN_BOARD=board, DESSEN_SCREEN=size, DESSEN_TRACE="detail")
         env.pop("DESSEN_HINTS", None)
         if board == "buttons":
@@ -82,7 +82,7 @@ class DessenAppTests(unittest.TestCase):
             env["DESSEN_NET_ROOT"] = str(self.net)
         done = subprocess.run([RUNNER, str(PAYLOAD / "app.bin")], input=keys, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout[-500:] + done.stderr)
-        return done.stdout.rsplit(f"\nfill 0,0 {size} c1", 1)[-1]  # dsn_clear, as the runner logs it
+        return done.stdout if whole else done.stdout.rsplit(f"\nfill 0,0 {size} c1", 1)[-1]  # dsn_clear, as the runner logs it
 
     def sleep(self) -> list[str]:
         return sorted(p.name for p in (self.card / ".sleep").iterdir())
@@ -107,7 +107,7 @@ class DessenAppTests(unittest.TestCase):
 
     def test_a_missing_picture_can_still_be_saved(self) -> None:
         self.fixture(self.items[0]["thumbnail"]).unlink()
-        self.assertIn("No picture for this one", self.run_app("cc"))
+        self.assertIn("No preview. It can still be saved.", self.run_app("cc"))
         self.run_app("ccc")
         self.assertEqual(self.sleep(), ["id-0.bmp"])
         self.assertIn("Saved", self.run_app("cc"))
@@ -119,7 +119,7 @@ class DessenAppTests(unittest.TestCase):
                 kept, gone = self.card / folder / "mine.bmp", self.card / folder / "id-0.bmp"
                 kept.write_bytes(b"BM")
                 gone.write_bytes(b"BM")
-                self.assertIn("Remove this wallpaper from the card?", self.run_app("ccc"))
+                self.assertIn("Remove this wallpaper?", self.run_app("ccc"))
                 self.run_app("cccb")
                 self.run_app("cccn")
                 self.assertTrue(gone.exists())  # only a second press removes it
@@ -245,6 +245,13 @@ class DessenAppTests(unittest.TestCase):
         stall = self.fixture(self.items[0]["url"])
         stall.with_name(stall.name + ".stall").touch()
         self.assertIn("Stopped. Nothing was saved.", self.run_app("cccb"))
+        for keys, board, size in (("cccb", "buttons", "474x788"), ("t100,60;t150,60;t240,780;t60,780;", "touch", "480x800")):
+            with self.subTest(board=board):
+                screens = self.run_app(keys, board, size, whole=True).split(f"\nfill 0,0 {size} c1")
+                waiting = [screen for screen in screens if "Downloading" in screen]
+                self.assertEqual(len(waiting), 1)
+                self.assertIn("Cancel", waiting[0])
+                self.assertIn("Stopped. Nothing was saved.", screens[-1])
         self.assertEqual(self.sleep(), [])
 
     def test_an_id_cannot_name_another_file(self) -> None:

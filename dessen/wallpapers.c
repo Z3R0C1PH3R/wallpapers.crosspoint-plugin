@@ -340,12 +340,14 @@ static int retry(const char *title, int error) {
   }
 }
 
-/* A strip over the frame that says what is going on. */
+/* A strip over the frame that says what is going on, on as many lines as it
+   needs: the reader's font is wider than the desktop's. */
 static void notice(const char *s) {
-  int h = small + 16, y = H - foot - h;
+  int w = W - 2 * MARGIN, need = (int)(dsn_measure_text(s, len(s), DSN_FONT_SMALL, 0) >> 16);
+  int lines = need <= w ? 1 : need <= w * 9 / 5 ? 2 : 3, h = lines * small + 16, y = H - foot - h;
   dsn_fill(0, y, W, h, DSN_WHITE);
   dsn_line(0, y, W, y, 2, DSN_BLACK);
-  text(MARGIN, y + 8, W - 2 * MARGIN, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 0, s);
+  dsn_text_box(MARGIN, y + 8, w, lines * small, s, len(s), DSN_FONT_SMALL, DSN_ALIGN_CENTER, lines, 0);
 }
 
 /* ---- a list of wallpapers ---- */
@@ -488,19 +490,30 @@ static int remove_wallpaper(const char *id) {
   return found ? 0 : dsn_fs_delete("/sleep.bmp", 10);
 }
 
-/* What is said and offered, over the picture already on the screen. */
-static void show_choices(const char *say, const char *confirm) {
+/* The picture, what is said over it, and what the keys or buttons do. */
+static void show_preview(const char *say, const char *confirm) {
+  dsn_clear();
+  draw_bar(items[sel].title, "");
+  if (draw_picture(sel) < 0 && !*say) say = "No preview. It can still be saved.";
   if (*say) notice(say);
   if (dev.hint_height) draw_foot("Back", confirm, "Previous", "Next");
   else draw_foot("", confirm, "Back", "Next");
   dsn_refresh();
 }
 
-static void show_preview(const char *say, const char *confirm) {
+/* The same while the wallpaper downloads: Back is all there is, as Cancel. */
+static void show_download(void) {
   dsn_clear();
   draw_bar(items[sel].title, "");
-  if (draw_picture(sel) < 0 && !*say) say = "No picture for this one. It can still be saved.";
-  show_choices(say, confirm);
+  draw_picture(sel);
+  notice("Downloading\xe2\x80\xa6");
+  if (dev.hint_height) {
+    draw_foot("Cancel", "", "", "");
+  } else {
+    draw_foot("", "", "Cancel", "");
+    if (foot) dsn_back_button(0, H - foot, W / 3, foot); /* the one tap a download hears */
+  }
+  dsn_refresh();
 }
 
 /* Moves the selection, over pages too. 1 when it moved, 0 at an end, or a
@@ -550,20 +563,20 @@ static void preview(const list_t *l) {
       if (save && saved[sel]) {
         if (!asked) { /* also keeps a second press of Save from undoing it */
           asked = 1;
-          say = "Remove this wallpaper from the card?", confirm = "Remove it";
+          say = "Remove this wallpaper?", confirm = "Remove it";
         } else {
           asked = 0, n = remove_wallpaper(it->id);
           if (n == 0) saved[sel] = 0;
           say = n ? "Couldn't remove it." : "Removed", confirm = n ? "Remove" : "Save";
         }
-        show_choices(say, confirm);
+        show_preview(say, confirm);
       } else if (save) {
         int single = save_place(path, it->id), i;
         if (single && exists(path) && !asked) {
           asked = 1;
           say = "No .sleep folder. Replace /sleep.bmp?", confirm = "Replace";
         } else {
-          show_choices("Downloading. This can take a while; Back stops it.", "");
+          show_download();
           n = save_wallpaper(it, path);
           if (n == DSN_ERR_CANCELLED) dsn_wait_event();
           for (i = 0; single && i < item_n; i++) saved[i] = 0; /* it took the place of the last one */
@@ -571,10 +584,10 @@ static void preview(const list_t *l) {
           asked = 0, confirm = n ? "Save" : "Remove";
           say = n == DSN_ERR_CANCELLED             ? "Stopped. Nothing was saved."
                 : n                                ? why(n)
-                : !single && exists("/sleep.bmp") ? "Saved, but /sleep.bmp is shown before it."
-                                                   : "Saved. Set Sleep Screen to Custom to see it.";
+                : !single && exists("/sleep.bmp") ? "Saved, but /sleep.bmp shows first."
+                                                   : "Saved. Set Sleep Screen to Custom.";
         }
-        show_choices(say, confirm);
+        show_preview(say, confirm);
       }
       if (move && (n = step(l, move)) <= 0) {
         if (n < 0 && !retry("Couldn't Load the Page", n)) return;
