@@ -95,14 +95,42 @@ class DessenAppTests(unittest.TestCase):
         self.run_app("")
         self.assertNotIn("Popular", self.run_app("", net=False))
 
-    def test_grid_shows_pictures_and_keeps_them(self) -> None:
-        self.assertIn("Page 1 of 2", self.run_app("c"))
-        self.assertEqual(len(list((self.card / "app").glob("cache-thumb-*"))), 4)
-        self.assertNotIn("Title 3", self.run_app("c"))  # the picture is there in place of its title
+    def test_a_list_is_text_and_fetches_no_pictures(self) -> None:
+        screen = self.run_app("c" + "n" * 15)
+        self.assertIn("Page 1 of 2", screen)
+        self.assertIn("Title 15", screen)
+        self.assertNotIn("bitmap", screen)
+        self.assertEqual(list((self.card / "app").glob("cache-thumb-*")), [])
+        self.assertIn("bitmap", self.run_app("cc"))
+        self.assertEqual(len(list((self.card / "app").glob("cache-thumb-*"))), 1)
 
-    def test_a_missing_picture_shows_its_title(self) -> None:
-        self.fixture(self.items[2]["thumbnail"]).unlink()
-        self.assertIn("Title 2", self.run_app("c"))
+    def test_a_missing_picture_can_still_be_saved(self) -> None:
+        self.fixture(self.items[0]["thumbnail"]).unlink()
+        self.assertIn("No picture for this one", self.run_app("cc"))
+        self.run_app("ccc")
+        self.assertEqual(self.sleep(), ["id-0.bmp"])
+        self.assertIn("Saved", self.run_app("cc"))
+
+    def test_a_saved_wallpaper_can_be_removed(self) -> None:
+        (self.card / "sleep").mkdir()
+        for folder in (".sleep", "sleep"):
+            with self.subTest(folder=folder):
+                kept, gone = self.card / folder / "mine.bmp", self.card / folder / "id-0.bmp"
+                kept.write_bytes(b"BM")
+                gone.write_bytes(b"BM")
+                self.assertIn("Remove this wallpaper from the card?", self.run_app("ccc"))
+                self.run_app("cccb")
+                self.run_app("cccn")
+                self.assertTrue(gone.exists())  # only a second press removes it
+                screen = self.run_app("cccc")
+                self.assertIn("Removed", screen)
+                self.assertFalse(gone.exists())
+                self.assertTrue(kept.exists())
+                self.assertNotIn("Saved", self.run_app("c"))
+        self.run_app("ccccc")  # save, remove
+        self.assertNotIn("id-0.bmp", self.sleep())
+        self.run_app("cccccc")  # and save again
+        self.assertIn("id-0.bmp", self.sleep())
 
     def test_selection_crosses_pages_both_ways(self) -> None:
         screen = self.run_app("c" + "n" * 16)
@@ -119,7 +147,7 @@ class DessenAppTests(unittest.TestCase):
         self.assertEqual(self.sleep(), ["id-0.bmp"])
         self.assertEqual((self.card / ".sleep/id-0.bmp").read_bytes(), self.fixture(self.items[0]["url"]).read_bytes())
         self.assertIn("Saved", self.run_app("c"))
-        self.assertIn("Already saved", self.run_app("cc"))
+        self.assertIn("Remove", self.run_app("cc"))
 
     def test_preview_moves_to_the_next_wallpaper(self) -> None:
         self.run_app("ccnc")
@@ -133,11 +161,11 @@ class DessenAppTests(unittest.TestCase):
         self.assertEqual(self.sleep(), [])
 
     def test_pages_and_pictures_seen_before_need_no_network(self) -> None:
-        self.run_app("c")
+        self.run_app("cc")
         self.fixture(RAW + "latest/1.json").unlink()
         for item in self.items:
             self.fixture(item["thumbnail"]).unlink()
-        self.assertNotIn("Title 3", self.run_app("c"))
+        self.assertIn("bitmap", self.run_app("cc"))
         index = json.loads(self.fixture(RAW + "index.json").read_text())
         self.serve(RAW + "index.json", json.dumps({"generated_at": "later", **index}).encode())
         self.assertIn("Couldn't Load the Catalog", self.run_app("c"))  # a new catalog is fetched
@@ -175,6 +203,10 @@ class DessenAppTests(unittest.TestCase):
         self.assertEqual(single.read_bytes(), b"mine")
         self.run_app("cccc")
         self.assertEqual(single.read_bytes()[:2], b"BM")
+        self.run_app("cccccc")  # replace, then remove
+        self.assertFalse(single.exists())
+        self.run_app("cccncc")  # the second takes the first one's place
+        self.assertNotIn("Saved", self.run_app("cccnccp").split("Title 0", 1)[1])
 
     def test_failures_are_explained_and_can_be_left(self) -> None:
         self.assertIn("Couldn't Load the Catalog", self.run_app("nc"))
@@ -211,8 +243,7 @@ class DessenAppTests(unittest.TestCase):
         for size in ("480x800", "528x792", "800x480", "1072x1448", "1448x1072"):
             with self.subTest(size=size):
                 width, height = (int(v) for v in size.split("x"))
-                grid = self.run_app("t100,60;", "touch", size)
-                self.assertIn("Page 1 of 2", grid)
+                self.assertIn("Page 1 of 2", self.run_app("t100,60;", "touch", size))
                 foot = f"t{width // 2},{height - 20};"
                 self.run_app("t100,60;t150,150;" + foot, "touch", size)
                 self.assertEqual(len(self.sleep()), 1)

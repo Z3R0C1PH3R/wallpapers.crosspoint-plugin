@@ -1,21 +1,20 @@
 /* Wallpaper Downloader for CrossPoint builds with dessen: the catalogs as
-   pictures, a full preview, and saving to the sleep folder.
+   lists, a preview of each wallpaper, and saving to or removing from the sleep
+   folder.
 
    Firmware without dessen ignores app.bin and keeps using device.json, so both
    read the same catalogs. The app has to start on every dessen board, since the
    firmware does not fall back to device.json: it fits the default 64 KB, needs
    no PSRAM, and works by keys or by touch.
 
-   Downloads are slow on these readers, so browsing only fetches the small
-   pictures (about 9 KB), and keeps them. The preview enlarges the same picture;
-   the wallpaper itself (up to 1 MB) is fetched when it is saved. */
+   Downloads are slow on these readers, so a list fetches no pictures. The preview
+   enlarges the catalog's small picture (about 9 KB), and keeps it; the wallpaper
+   itself (up to 1 MB) is fetched when it is saved. */
 #include "dessen.h"
 
 #define INDEX_URL "https://raw.githubusercontent.com/jadehawk/wallpapers.crosspoint-plugin/main/catalogs/index.json"
 #define PAGE_SIZE 16 /* a page file holds one more, which says there is a next page */
 #define MAX_LISTS 24
-#define THUMB_W 200
-#define THUMB_H 333
 #define THUMBS 64 /* pictures kept on the card, about 9 KB each */
 #define PAGES 32  /* catalog pages kept, about 10 KB each */
 #define GAP 12
@@ -26,7 +25,7 @@ typedef struct {
   int pages; /* 0: not known */
 } list_t;
 typedef struct {
-  char id[48], title[80], url[176], thumb[192];
+  char id[48], title[80], author[72], url[176], thumb[192];
 } item_t;
 
 static list_t lists[MAX_LISTS];
@@ -34,7 +33,7 @@ static item_t items[PAGE_SIZE];
 static int list_n, item_n, more; /* more: another page follows */
 static int page, top, sel;       /* top: the first item on the screen */
 static char made[40];            /* when the catalogs were made: a kept page is good until then */
-static int thumb_ok[PAGE_SIZE], saved[PAGE_SIZE];
+static int saved[PAGE_SIZE];
 
 static union {
   char text[16 * 1024]; /* the largest page file is about 10 KB */
@@ -42,7 +41,7 @@ static union {
 } buf;
 
 static dsn_device_info dev;
-static int W, H, body, small, bar, foot, cols, rows, per, cell_h, grid_x;
+static int W, H, body, small, bar, foot, row_h, per; /* per: wallpapers on a screen */
 
 /* ---- strings ---- */
 
@@ -251,7 +250,7 @@ static int load_page(const list_t *l, int number) {
         continue;
       json_string(from, to, "\"title\":", it->title, sizeof it->title, 1);
       json_string(from, to, "\"thumbnail\":", it->thumb, sizeof it->thumb, 0);
-      thumb_ok[item_n] = 0;
+      json_string(from, to, "\"author\":", it->author, sizeof it->author, 1);
       saved[item_n] = is_saved(it->id);
       item_n++;
     }
@@ -349,58 +348,36 @@ static void notice(const char *s) {
   text(MARGIN, y + 8, W - 2 * MARGIN, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 0, s);
 }
 
-/* ---- the grid ---- */
+/* ---- a list of wallpapers ---- */
 
-static void cell(int i, int *x, int *y) {
-  *x = grid_x + i % cols * (THUMB_W + GAP);
-  *y = bar + GAP + i / cols * (cell_h + GAP);
-}
-
-static unsigned le32(const unsigned char *p) { return dsn__le(p, 4); }
-
-static void draw_cell(int i) {
-  const item_t *it = &items[i];
-  unsigned char head[26];
-  char path[256];
-  int x, y;
-  cell(i - top, &x, &y);
-  dsn_fill(x, y, THUMB_W, cell_h, DSN_WHITE);
-  if (thumb_ok[i] && dsn_cache_get("thumb", THUMBS, it->id, path, sizeof path) > 0 &&
-      dsn_fs_read_at(path, len(path), 0, head, sizeof head) == (int)sizeof head) {
-    int w = (int)le32(head + 18), h = (int)le32(head + 22);
-    if (h < 0) h = -h;
-    dsn_set_clip(x, y, THUMB_W, cell_h);
-    dsn_image_draw(path, x + (THUMB_W - w) / 2, y + (cell_h - h) / 2);
-    dsn_set_clip(0, 0, -1, 0);
-  } else {
-    dsn_text_box(x + 12, y + cell_h / 2 - 2 * small, THUMB_W - 24, 4 * small, it->title, len(it->title), DSN_FONT_SMALL,
-                 DSN_ALIGN_CENTER, 4, 0);
-  }
-  dsn_stroke(x, y, THUMB_W, cell_h, DSN_BLACK, 1, 0, 0);
-  if (saved[i]) {
-    int w = (int)(dsn_measure_text("Saved", 5, DSN_FONT_SMALL, 0) >> 16) + 20;
-    dsn_fill(x, y + cell_h - small - 8, w, small + 8, DSN_BLACK);
-    text(x + 4, y + cell_h - small - 4, w - 8, DSN_FONT_SMALL, DSN_ALIGN_CENTER, DSN_TEXT_INVERTED, "Saved");
-  }
-  if (dev.has_buttons && i == sel) dsn_stroke(x - 6, y - 6, THUMB_W + 12, cell_h + 12, DSN_BLACK, 4, 0, 0);
-}
-
-static void draw_grid(const list_t *l) {
+static void draw_items(const list_t *l) {
   char detail[40], *p = put_num(put(detail, "Page "), page);
-  int i;
+  int i, mark = (int)(dsn_measure_text("Saved", 5, DSN_FONT_SMALL, 0) >> 16) + 4;
   if (l->pages) put_num(put(p, " of "), l->pages);
   dsn_clear();
-  draw_bar(dev.has_buttons && item_n ? items[sel].title : l->title, detail);
-  for (i = top; i < top + per && i < item_n; i++) draw_cell(i);
-  if (dev.hint_height) draw_foot("Back", "Preview", "Previous", "Next");
+  draw_bar(l->title, detail);
+  for (i = top; i < top + per && i < item_n; i++) {
+    const item_t *it = &items[i];
+    int y = bar + GAP / 2 + (i - top) * row_h, on = dev.has_buttons && i == sel, flags = on ? DSN_TEXT_INVERTED : 0;
+    int x = MARGIN + 6, w = W - 2 * x, ty = y + (row_h - body - small - 2) / 2;
+    if (on) dsn_fill_round(MARGIN / 2, y + 2, W - MARGIN, row_h - 4, DSN_BLACK, 10, DSN_CORNERS_ALL);
+    if (saved[i]) text(x + w - mark, ty + (body - small) / 2, mark, DSN_FONT_SMALL, DSN_ALIGN_RIGHT, flags, "Saved");
+    text(x, ty, saved[i] ? w - mark - GAP : w, DSN_FONT_BODY, DSN_ALIGN_LEFT, flags | DSN_TEXT_BOLD, it->title);
+    text(x, ty + body + 2, w, DSN_FONT_SMALL, DSN_ALIGN_LEFT, flags, it->author);
+  }
+  if (dev.hint_height) draw_foot("Back", "Preview", "Up", "Down");
   else draw_foot("", "", page > 1 || top ? "Previous" : "", more || top + per < item_n ? "Next" : "");
+  dsn_refresh();
 }
+
+/* ---- the preview ---- */
+
+static unsigned le32(const unsigned char *p) { return dsn__le(p, 4); }
 
 /* Whether the card holds the item's picture. */
 static int have_thumb(int i) {
   char path[256];
-  if (!thumb_ok[i]) thumb_ok[i] = dsn_cache_get("thumb", THUMBS, items[i].id, path, sizeof path) > 0;
-  return thumb_ok[i];
+  return dsn_cache_get("thumb", THUMBS, items[i].id, path, sizeof path) > 0;
 }
 
 /* 0, or a DSN_ERR_*. */
@@ -411,34 +388,11 @@ static int fetch_thumb(int i) {
   if (!it->thumb[0]) return DSN_ERR_FORMAT;
   if (dsn_wifi_connect() < 0) return DSN_ERR_UNAVAILABLE;
   if ((n = dsn_cache_put("thumb", THUMBS, it->id, path, sizeof path)) < 0) return n;
-  if ((n = fetch(it->thumb, path)) < 0) {
-    dsn_cache_remove("thumb", THUMBS, it->id, path, sizeof path);
-    return n;
-  }
-  thumb_ok[i] = 1;
-  return 0;
+  if ((n = fetch(it->thumb, path)) < 0) dsn_cache_remove("thumb", THUMBS, it->id, path, sizeof path);
+  return n;
 }
 
-/* Shows the screen, then each picture it lacks as that arrives. Back stops it,
-   and comes as an event next. */
-static void show_grid(const list_t *l) {
-  int i, n;
-  for (i = top; i < top + per && i < item_n; i++) have_thumb(i);
-  draw_grid(l);
-  dsn_refresh();
-  for (i = top; i < top + per && i < item_n; i++) {
-    if (thumb_ok[i]) continue;
-    n = fetch_thumb(i);
-    if (n == DSN_ERR_CANCELLED || n == DSN_ERR_UNAVAILABLE) return;
-    if (n < 0) continue;
-    draw_cell(i);
-    dsn_refresh();
-  }
-}
-
-/* ---- the preview ---- */
-
-/* The grid's picture, enlarged by a whole number so its dots stay even. */
+/* The catalog's small picture, enlarged by a whole number so its dots stay even. */
 static int draw_picture(int i) {
   char path[256];
   unsigned char *b = buf.bytes;
@@ -510,6 +464,21 @@ static int save_wallpaper(const item_t *it, const char *path) {
   return n;
 }
 
+/* Deletes the wallpaper from wherever it was saved. 0, or a DSN_ERR_*. */
+static int remove_wallpaper(const char *id) {
+  static const char *const folders[] = {"/.sleep/", "/sleep/"};
+  char path[80];
+  int i, n, found = 0;
+  for (i = 0; i < 2; i++) {
+    sleep_path(path, folders[i], id);
+    if (!exists(path)) continue;
+    found = 1;
+    if ((n = dsn_fs_delete(path, len(path))) < 0) return n;
+  }
+  /* In neither, and marked as saved: it is the /sleep.bmp saved just now. */
+  return found ? 0 : dsn_fs_delete("/sleep.bmp", 10);
+}
+
 /* What is said and offered, over the picture already on the screen. */
 static void show_choices(const char *say, const char *confirm) {
   if (*say) notice(say);
@@ -521,7 +490,7 @@ static void show_choices(const char *say, const char *confirm) {
 static void show_preview(const char *say, const char *confirm) {
   dsn_clear();
   draw_bar(items[sel].title, "");
-  if (!thumb_ok[sel] || draw_picture(sel) < 0) say = "No picture for this one. It can still be saved.";
+  if (draw_picture(sel) < 0 && !*say) say = "No picture for this one. It can still be saved.";
   show_choices(say, confirm);
 }
 
@@ -531,20 +500,23 @@ static int step(const list_t *l, int by) {
   int to = sel + by, n;
   if (to >= 0 && to < item_n) {
     sel = to;
+    /* The screen stays full: the last one overlaps the one before. */
+    if (sel >= top + per) top = sel < item_n - per ? sel : item_n - per;
+    if (sel < top) top = sel >= per ? sel - per + 1 : 0;
   } else {
     if (by < 0 ? page < 2 : !more) return 0;
     if ((n = load_page(l, page + (by < 0 ? -1 : 1))) < 0) return n;
     if (!item_n) return DSN_ERR_FORMAT;
     sel = by < 0 ? item_n - 1 : 0;
+    top = sel >= per ? sel - per + 1 : 0;
   }
-  top = sel / per * per;
   return 1;
 }
 
 static void preview(const list_t *l) {
   for (;;) {
     const item_t *it = &items[sel];
-    const char *say = saved[sel] ? "Already saved" : "", *confirm = saved[sel] ? "" : "Save";
+    const char *say = saved[sel] ? "Saved" : "", *confirm = saved[sel] ? "Remove" : "Save";
     char path[80];
     int n, asked = 0, move = 0;
     if (!have_thumb(sel)) {
@@ -566,8 +538,18 @@ static void preview(const list_t *l) {
         if (at == 1) move = 1;
         save = at == 0;
       }
-      if (save && *confirm) {
-        int single = save_place(path, it->id);
+      if (save && saved[sel]) {
+        if (!asked) { /* also keeps a second press of Save from undoing it */
+          asked = 1;
+          say = "Remove this wallpaper from the card?", confirm = "Remove it";
+        } else {
+          asked = 0, n = remove_wallpaper(it->id);
+          if (n == 0) saved[sel] = 0;
+          say = n ? "Couldn't remove it." : "Removed", confirm = n ? "Remove" : "Save";
+        }
+        show_choices(say, confirm);
+      } else if (save) {
+        int single = save_place(path, it->id), i;
         if (single && exists(path) && !asked) {
           asked = 1;
           say = "No .sleep folder. Replace /sleep.bmp?", confirm = "Replace";
@@ -575,8 +557,9 @@ static void preview(const list_t *l) {
           show_choices("Downloading. This can take a while; Back stops it.", "");
           n = save_wallpaper(it, path);
           if (n == DSN_ERR_CANCELLED) dsn_wait_event();
+          for (i = 0; single && i < item_n; i++) saved[i] = 0; /* it took the place of the last one */
           if (n == 0) saved[sel] = 1;
-          asked = 0, confirm = n ? "Save" : "";
+          asked = 0, confirm = n ? "Save" : "Remove";
           say = n == DSN_ERR_CANCELLED             ? "Stopped. Nothing was saved."
                 : n                                ? why(n)
                 : !single && exists("/sleep.bmp") ? "Saved, but /sleep.bmp is shown before it."
@@ -603,7 +586,7 @@ static void browse(const list_t *l) {
   } while (n < 0);
   for (;;) {
     int e, t, by = 0;
-    if (moved) show_grid(l);
+    if (moved) draw_items(l);
     e = dsn_wait_event(), t = DSN_EV_TYPE(e), moved = 0;
     if (t == DSN_EV_BACK) return;
     if (t == DSN_EV_CONFIRM) moved = 1;
@@ -612,13 +595,10 @@ static void browse(const list_t *l) {
     if (t == DSN_EV_SWIPE_DOWN || t == DSN_EV_SWIPE_RIGHT) by = top - sel - 1;
     if (t == DSN_EV_SWIPE_UP || t == DSN_EV_SWIPE_LEFT) by = top + per - sel;
     if (t == DSN_EV_TAP) {
-      int i, x, y, tx = DSN_EV_X(e), ty = DSN_EV_Y(e), at = foot_tap(tx, ty);
+      int y = DSN_EV_Y(e) - bar - GAP / 2, at = foot_tap(DSN_EV_X(e), DSN_EV_Y(e));
       if (at == -1) by = top - sel - 1;
       if (at == 1) by = top + per - sel;
-      for (i = 0; at == 2 && i < per && top + i < item_n; i++) {
-        cell(i, &x, &y);
-        if (tx >= x && tx < x + THUMB_W && ty >= y && ty < y + cell_h) sel = top + i, moved = 1;
-      }
+      if (at == 2 && y >= 0 && y / row_h < per && top + y / row_h < item_n) sel = top + y / row_h, moved = 1;
     }
     if (moved) {
       preview(l);
@@ -649,24 +629,15 @@ static void draw_lists(int at, int first, int fit, int row) {
 }
 
 static void measure(void) {
-  int room;
   dsn_device(&dev, sizeof dev);
   W = dsn_screen_width(), H = dsn_screen_height();
   body = dsn_line_height(DSN_FONT_BODY), small = dsn_line_height(DSN_FONT_SMALL);
   bar = body + 16;
   foot = dev.hint_height ? dev.hint_height : dev.has_touch ? body + 16 + GAP : 0;
-  /* As many pictures as fit at their own size: scaling them would spoil the
-     dither. A row may lose up to a fifth of its height to fit one more. */
-  cols = (W - GAP) / (THUMB_W + GAP);
-  if (cols < 1) cols = 1;
-  room = H - foot - bar - GAP;
-  rows = (room + THUMB_H / 5) / (THUMB_H + GAP);
-  if (rows < 1) rows = 1;
-  while (cols * rows > PAGE_SIZE) rows--;
-  cell_h = room / rows - GAP;
-  if (cell_h > THUMB_H) cell_h = THUMB_H;
-  per = cols * rows;
-  grid_x = (W - cols * (THUMB_W + GAP) + GAP) / 2;
+  row_h = body + small + 20;
+  per = (H - foot - bar - GAP) / row_h;
+  if (per > PAGE_SIZE) per = PAGE_SIZE;
+  if (per < 1) per = 1;
 }
 
 int main(void) {

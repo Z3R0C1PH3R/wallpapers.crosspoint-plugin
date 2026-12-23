@@ -7,7 +7,7 @@ Browse ReadMe.club wallpaper catalogs directly on the reader and save sleep-scre
 - Browse curated wallpaper catalogs and download images into `/.sleep`.
 - Use live catalog discovery on firmware that supports dynamic plugin lists.
 - Show thumbnails, grid/list layouts, image preview, and SAVED indicators on capable firmware.
-- Browse as pictures and preview before saving on firmware with dessen apps enabled.
+- Preview, save and remove wallpapers on firmware with dessen apps enabled.
 - Configure layout, preview, pagination, highlighting, and cache behavior where those capabilities are available.
 - Reuse cached thumbnails and images to reduce repeated network traffic.
 
